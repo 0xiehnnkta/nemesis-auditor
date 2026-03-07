@@ -395,6 +395,23 @@ Q0.5: COUPLED VALUE — Which value stores have DEPENDENT accounting?
       For each value store from Q0.3, ask: "What other storage must
       stay in sync with this?" Build the initial coupling hypothesis
       BEFORE reading code. The code will confirm or reveal more.
+
+Q0.6: INHERITED FOOTGUNS — What dangerous functions come from base contracts/frameworks?
+      Contracts inherit from battle-tested libraries (OZ, Solmate, etc.) but those
+      libraries expose functions that are CATASTROPHIC on value-holding contracts.
+      For EACH contract that holds funds or controls access:
+        - List ALL inherited public/external functions (not just custom code)
+        - Flag dangerous inherited functions that are NOT overridden:
+          • renounceOwnership() — permanent, irrecoverable loss of admin control
+          • transferOwnership() without 2-step — single tx typo = permanent lockout
+          • selfdestruct / SELFDESTRUCT in inherited code
+          • approve(type(uint256).max) patterns in base contracts
+          • fallback/receive that accept ETH when not intended
+          • any inherited function that can pause/freeze without unpause path
+        - For each: Is it overridden to revert? Is it access-controlled?
+        - If NOT overridden: flag as finding (severity depends on impact)
+      This is NOT about custom code — it's about what the framework GIVES you
+      that you forgot to take away.
 ```
 
 **Output:** Attacker's Hit List + Initial Coupling Hypothesis
@@ -971,6 +988,15 @@ FROM THE FEEDBACK LOOP:
       confirmed the state IS stale after a specific mutation path
 - [ ] Both auditors flagged the SAME function from different angles
       → highest confidence finding
+
+INHERITED FOOTGUNS (Phase 0 Q0.6):
+- [ ] renounceOwnership() callable on a contract that holds funds or controls access
+- [ ] transferOwnership() is single-step (no pending/accept pattern) on critical contracts
+- [ ] Inherited selfdestruct or SELFDESTRUCT reachable via public function
+- [ ] Inherited fallback/receive accepts ETH on a contract that shouldn't hold ETH
+- [ ] Inherited approve/permit with no cap on a contract that holds token balances
+- [ ] Any inherited admin function (pause, freeze, upgrade) without matching undo path
+- [ ] Base contract exposes external functions the derived contract never intended to use
 ```
 
 ---
